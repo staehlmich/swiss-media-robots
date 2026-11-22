@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyCharm
+.idea/
+pyproject.toml
+
+# Environment variables
+.env
+
+/tests
+/data
+
+#Agents file
+AGENTS.md
+CLAUDE.md
