@@ -10,6 +10,9 @@ Purposes:
 - ``retrieval``: fetches pages to answer questions or for AI search.
 - ``user_triggered``: fetches a page because a user asked for it.
 - ``dataset``: builds a public web crawl dataset.
+
+In the policy labels, "search" means ``retrieval`` and ``user_triggered``
+together. ``dataset`` counts as neither training nor search.
 """
 
 AI_AGENTS: dict[str, dict] = {

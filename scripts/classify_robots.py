@@ -102,37 +102,41 @@ def classify_strategy(explicit_access: dict[str, str]) -> str:
 
     A purpose counts as blocked when at least one named bot with that purpose
     is ``blocked_all``. A bot can have several purposes (``Google-Extended``
-    has both ``training`` and ``retrieval``).
+    has both ``training`` and ``retrieval``). "Search" means ``retrieval``
+    and ``user_triggered`` together. ``dataset`` (CCBot) is not counted.
 
-    - ``no_explicit_ai_policy``: no configured bot is named.
-    - ``training_and_retrieval_blocked``: both purposes are blocked.
-    - ``training_blocked_retrieval_allowed_or_unblocked``: only training.
-    - ``retrieval_blocked_without_training_block``: only retrieval.
-    - ``mixed_or_provider_specific``: bots are named, but neither purpose is
-      fully blocked (e.g. only partial blocks, or only user-triggered bots).
+    The first matching label wins:
+
+    - ``no_ai_rules``: no configured bot is named.
+    - ``blocks_training_and_search``: ``training``, ``retrieval`` and
+      ``user_triggered`` are all blocked.
+    - ``blocks_training``: ``training`` is blocked, search not fully.
+    - ``blocks_search_only``: ``retrieval`` or ``user_triggered`` is
+      blocked, ``training`` is not.
+    - ``other_ai_rules``: bots are named, but none of the above applies
+      (e.g. only partial blocks, explicit allows, or only CCBot blocked).
 
     :param explicit_access: Access category per explicitly named bot.
     :return: Strategy label.
     """
     if not explicit_access:
-        return "no_explicit_ai_policy"
+        return "no_ai_rules"
 
-    blocked_purposes = {
+    blocked = {
         purpose
         for agent, access in explicit_access.items()
         if access == "blocked_all"
         for purpose in AI_AGENTS[agent]["purposes"]
     }
-    training = "training" in blocked_purposes
-    retrieval = "retrieval" in blocked_purposes
+    search = {"retrieval", "user_triggered"}
 
-    if training and retrieval:
-        return "training_and_retrieval_blocked"
-    if training:
-        return "training_blocked_retrieval_allowed_or_unblocked"
-    if retrieval:
-        return "retrieval_blocked_without_training_block"
-    return "mixed_or_provider_specific"
+    if {"training"} | search <= blocked:
+        return "blocks_training_and_search"
+    if "training" in blocked:
+        return "blocks_training"
+    if search & blocked:
+        return "blocks_search_only"
+    return "other_ai_rules"
 
 
 def classify_row(row: dict) -> dict:
