@@ -8,7 +8,6 @@ Charts (saved to ``analysis/figures/<date>/``):
 
 1. ``strategien``: how many websites follow each policy strategy.
 2. ``bots``: how often each AI bot is blocked, partly blocked or allowed.
-3. ``sprachregionen``: strategy shares per language region.
 
 Usage::
 
@@ -23,8 +22,10 @@ from datetime import date as Date
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib import font_manager
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.patches import Patch
 
 from ai_agents import AI_AGENTS
 from paths import PROJECT_ROOT, RESULTS_DIR
@@ -36,18 +37,21 @@ STRATEGY_LABELS = {
     "blocks_training_and_search": "Blockiert Training und Suche",
     "blocks_training": "Blockiert Training",
     "blocks_search_only": "Blockiert nur Suche",
-    "other_ai_rules": "Andere KI-Regeln",
-    "no_ai_rules": "Keine KI-Regeln",
+    "other_ai_rules": "Andere Regeln",
+    "no_ai_rules": "Keine Regeln für diese Bots",
     "not_analyzable": "Keine robots.txt",
 }
-# Checked for colour-blind safety; greys mark "no policy".
+# One colour family, same meaning in both charts.
+BLOCKED_COLOR = "#1757ac"
+PARTLY_BLOCKED_COLOR = "#84b9f3"
+NOT_BLOCKED_COLOR = "#c8c8c8"
 STRATEGY_COLORS = {
-    "blocks_training_and_search": "#257de0",
-    "blocks_training": "#00b894",
-    "blocks_search_only": "#f47230",
-    "other_ai_rules": "#6a4ce2",
-    "no_ai_rules": "#b3b3b3",
-    "not_analyzable": "#e0e0e0",
+    "blocks_training_and_search": BLOCKED_COLOR,
+    "blocks_training": BLOCKED_COLOR,
+    "blocks_search_only": BLOCKED_COLOR,
+    "other_ai_rules": NOT_BLOCKED_COLOR,
+    "no_ai_rules": NOT_BLOCKED_COLOR,
+    "not_analyzable": NOT_BLOCKED_COLOR,
 }
 
 ACCESS_LABELS = {
@@ -56,9 +60,9 @@ ACCESS_LABELS = {
     "allowed": "Ausdrücklich erlaubt",
 }
 ACCESS_COLORS = {
-    "blocked_all": "#1757ac",
-    "partially_blocked": "#84b9f3",
-    "allowed": "#c8c8c8",
+    "blocked_all": BLOCKED_COLOR,
+    "partially_blocked": PARTLY_BLOCKED_COLOR,
+    "allowed": NOT_BLOCKED_COLOR,
 }
 
 PURPOSE_LABELS = {
@@ -68,31 +72,26 @@ PURPOSE_LABELS = {
     "dataset": "Datensatz",
 }
 
-LANGUAGE_LABELS = {
-    "de": "Deutsch",
-    "fr": "Französisch",
-    "it": "Italienisch",
-    "multi": "Mehrsprachig",
-}
-
 TITLES = {
-    "strategien": "Wie Schweizer Medien-Websites mit KI-Crawlern umgehen",
-    "bots": "Welche KI-Crawler ausgesperrt werden",
-    "sprachregionen": "KI-Strategien nach Sprachregion",
+    "strategien": "Wie Schweizer Medien-Websites mit LLM-Crawlern umgehen",
+    "bots": "Umgang mit Crawlern nach Anbieter und Zweck",
 }
-AXIS_LABELS = {
-    "strategien": "Anzahl Websites",
-    "bots": "Anzahl Websites, die den Crawler nennen (von {found} mit robots.txt)",
-    "sprachregionen": "Anteil Websites (%)",
+STRATEGY_LEGEND = {
+    BLOCKED_COLOR: "Mindestens ein Trainings- oder Suchbot ganz gesperrt",
+    NOT_BLOCKED_COLOR: "Kein Trainings- oder Suchbot ganz gesperrt",
 }
 SOURCE_NOTE = "Quelle: robots.txt von {n} Schweizer Medien-Websites, Stand {date}"
 
-FIGSIZE = (8, 4.5)
+FIGSIZES = {"strategien": (8, 4.5), "bots": (10, 7.5)}
+# The first installed family wins.
+FONT_FAMILY = ["Montserrat", "DejaVu Sans"]
 FONT_SIZE = 10
+TITLE_SIZE = 13
 TEXT_COLOR = "#333333"
+MUTED_COLOR = "#6b6b6b"
 GRID_COLOR = "#e6e6e6"
 BAR_HEIGHT = 0.6
-MIN_LABEL_SHARE = 8  # hide segment labels below this share (%) to avoid clutter
+PROVIDER_GAP = 0.5  # extra space before each provider group, in bar rows
 FORMATS = ("png", "svg")
 DPI = 200
 OUTPUT_DIR = PROJECT_ROOT / "analysis" / "figures"
@@ -167,18 +166,6 @@ def german_date(iso_date: str) -> str:
     return f"{day.day}.{day.month}.{day.year}"
 
 
-def language_group(language: str) -> str:
-    """Map a ``language`` value to a key of ``LANGUAGE_LABELS``.
-
-    :param language: Value such as ``de`` or ``de/fr``.
-    :return: ``multi`` for several languages, ``unknown`` for an empty
-        value, otherwise the language code.
-    """
-    if not language:
-        return "unknown"
-    return "multi" if "/" in language else language
-
-
 def style_axes(ax: Axes) -> None:
     """Apply the shared minimal style: light vertical grid, no box.
 
@@ -193,24 +180,41 @@ def style_axes(ax: Axes) -> None:
     ax.xaxis.label.set_color(TEXT_COLOR)
 
 
+def available_fonts(families: list[str]) -> list[str]:
+    """Keep the font families installed on this computer.
+
+    :param families: Font family names in order of preference.
+    :return: The installed ones, in the same order.
+    """
+    installed = {font.name for font in font_manager.fontManager.ttflist}
+    return [family for family in families if family in installed]
+
+
 def new_figure(name: str, rows: list[dict], date: str) -> tuple[Figure, Axes]:
-    """Create a figure with title and source note.
+    """Create a figure with the title on top and source note below.
 
     :param name: Chart name, a key of ``TITLES``.
     :param rows: Rows shown in the chart (for the website count).
     :param date: Collection date for the source note.
     :return: The figure and its axes.
     """
-    figure, ax = plt.subplots(figsize=FIGSIZE)
-    figure.suptitle(
-        TITLES[name], x=0.01, ha="left", fontweight="bold", color=TEXT_COLOR
+    figure, ax = plt.subplots(figsize=FIGSIZES[name])
+    height = figure.get_figheight()  # inches, so spacing fits every chart
+    figure.text(
+        0.01,
+        1 - 0.1 / height,
+        TITLES[name],
+        va="top",
+        fontsize=TITLE_SIZE,
+        fontweight="bold",
+        color=TEXT_COLOR,
     )
     figure.text(
         0.01,
-        0.01,
+        0.08 / height,
         SOURCE_NOTE.format(n=len(rows), date=german_date(date)),
         fontsize=FONT_SIZE - 2,
-        color="#777777",
+        color=MUTED_COLOR,
     )
     style_axes(ax)
     return figure, ax
@@ -242,10 +246,41 @@ def plot_strategies(rows: list[dict], date: str) -> Figure:
         color=TEXT_COLOR,
     )
     ax.invert_yaxis()
-    ax.set_xlabel(AXIS_LABELS["strategien"])
     ax.set_xlim(0, max(values) * 1.2)
-    figure.tight_layout(rect=(0, 0.04, 1, 1))
+    ax.xaxis.set_visible(False)  # every bar is labelled
+    ax.grid(visible=False)
+    ax.spines["bottom"].set_visible(False)
+    height = figure.get_figheight()
+    figure.legend(
+        handles=[
+            Patch(color=color, label=label) for color, label in STRATEGY_LEGEND.items()
+        ],
+        loc="lower left",
+        bbox_to_anchor=(0, 0.3 / height),
+        frameon=False,
+        labelcolor=TEXT_COLOR,
+    )
+    figure.tight_layout(rect=(0, 0.18, 1, 0.9))
     return figure
+
+
+def bot_positions(agents: dict[str, dict]) -> tuple[dict, dict]:
+    """Place the bots as bar rows, grouped under a header per provider.
+
+    :param agents: Bots as in ``AI_AGENTS``, listed provider by provider.
+    :return: Row position per provider header and per bot.
+    """
+    headers: dict[str, float] = {}
+    positions: dict[str, float] = {}
+    row = 0.0
+    for agent, info in agents.items():
+        if info["provider"] not in headers:
+            row += PROVIDER_GAP if headers else 0
+            headers[info["provider"]] = row
+            row += 1
+        positions[agent] = row
+        row += 1
+    return headers, positions
 
 
 def plot_bots(rows: list[dict], date: str) -> Figure:
@@ -256,19 +291,15 @@ def plot_bots(rows: list[dict], date: str) -> Figure:
     :return: The figure.
     """
     counts = count_bot_access(rows)
-    found = sum(row["policy_strategy"] != "not_analyzable" for row in rows)
     figure, ax = new_figure("bots", rows, date)
-    labels = [
-        f"{agent} · "
-        + ", ".join(PURPOSE_LABELS[p] for p in AI_AGENTS[agent]["purposes"])
-        for agent in counts
-    ]
+    headers, positions = bot_positions(AI_AGENTS)
+    rows_y = [positions[agent] for agent in counts]
 
     left = [0] * len(counts)
     for access, label in ACCESS_LABELS.items():
         values = [counts[agent][access] for agent in counts]
         bars = ax.barh(
-            labels,
+            rows_y,
             values,
             left=left,
             height=BAR_HEIGHT,
@@ -277,95 +308,50 @@ def plot_bots(rows: list[dict], date: str) -> Figure:
             linewidth=1,
             label=label,
         )
-        text_color = "white" if access == "blocked_all" else TEXT_COLOR
         ax.bar_label(
             bars,
-            labels=[str(v) if v >= 3 else "" for v in values],
+            labels=[str(v) if v else "" for v in values],
             label_type="center",
-            color=text_color,
-            fontsize=FONT_SIZE - 1,
+            color="white" if access == "blocked_all" else TEXT_COLOR,
+            fontsize=FONT_SIZE - 2,
         )
         left = [a + b for a, b in zip(left, values, strict=True)]
 
-    ax.invert_yaxis()
-    # Axis ends just past the longest bar; the axis label names the total.
-    ax.set_xlim(0, max(left) * 1.1)
-    ax.set_xlabel(AXIS_LABELS["bots"].format(found=found))
-    ax.legend(
-        loc="upper center",
-        bbox_to_anchor=(0.5, -0.16),
-        ncol=3,
-        frameon=False,
-        labelcolor=TEXT_COLOR,
-    )
-    figure.tight_layout(rect=(0, 0.04, 1, 1))
-    return figure
-
-
-def plot_language_regions(rows: list[dict], date: str) -> Figure:
-    """Chart 3: strategy shares per language region, as 100 % stacked bars.
-
-    :param rows: Rows from :func:`load_rows`.
-    :param date: Collection date for the source note.
-    :return: The figure.
-    """
-    groups = [
-        g
-        for g in LANGUAGE_LABELS
-        if any(language_group(r["language"]) == g for r in rows)
-    ]
-    counts = {
-        g: count_strategies([r for r in rows if language_group(r["language"]) == g])
-        for g in groups
+    bot_labels = {
+        positions[agent]: f"{agent} · "
+        + ", ".join(PURPOSE_LABELS[p] for p in AI_AGENTS[agent]["purposes"])
+        for agent in counts
     }
-    figure, ax = new_figure("sprachregionen", rows, date)
-    labels = [f"{LANGUAGE_LABELS[g]}\n(n = {sum(counts[g].values())})" for g in groups]
-
-    left = [0.0] * len(groups)
-    for strategy, label in STRATEGY_LABELS.items():
-        shares = [100 * counts[g][strategy] / sum(counts[g].values()) for g in groups]
-        bars = ax.barh(
-            labels,
-            shares,
-            left=left,
-            height=BAR_HEIGHT,
-            color=STRATEGY_COLORS[strategy],
-            edgecolor="white",
-            linewidth=1,
-            label=label,
-        )
-        ax.bar_label(
-            bars,
-            labels=[
-                str(counts[g][strategy]) if share >= MIN_LABEL_SHARE else ""
-                for g, share in zip(groups, shares, strict=True)
-            ],
-            label_type="center",
-            color="white"
-            if strategy in {"blocks_training_and_search", "other_ai_rules"}
-            else TEXT_COLOR,
-            fontsize=FONT_SIZE - 1,
-        )
-        left = [a + b for a, b in zip(left, shares, strict=True)]
+    ticks = sorted(
+        [(y, provider) for provider, y in headers.items()] + list(bot_labels.items())
+    )
+    ax.set_yticks([y for y, _ in ticks], labels=[label for _, label in ticks])
+    for tick_label in ax.get_yticklabels():
+        if tick_label.get_text() in headers:
+            tick_label.set_fontweight("bold")
 
     ax.invert_yaxis()
-    ax.set_xlim(0, 100)
-    ax.set_xlabel(AXIS_LABELS["sprachregionen"])
-    ax.legend(
-        loc="upper center",
-        bbox_to_anchor=(0.5, -0.18),
+    ax.set_xlim(0, max(left) * 1.02)
+    ax.xaxis.set_visible(False)  # segments are labelled
+    ax.grid(visible=False)
+    ax.spines["bottom"].set_visible(False)
+    height = figure.get_figheight()
+    figure.legend(
+        loc="lower left",
+        bbox_to_anchor=(0, 0.3 / height),
         ncol=3,
         frameon=False,
         labelcolor=TEXT_COLOR,
     )
-    figure.tight_layout(rect=(0, 0.04, 1, 1))
+    figure.subplots_adjust(
+        left=0.27, right=0.98, top=1 - 0.5 / height, bottom=0.7 / height
+    )
     return figure
 
 
 CHARTS = {
     "strategien": plot_strategies,
     "bots": plot_bots,
-    "sprachregionen": plot_language_regions,
 }
 
 
@@ -398,7 +384,16 @@ def main() -> None:
     parser.add_argument("--show", action="store_true", help="also open the charts")
     args = parser.parse_args()
 
-    plt.rcParams.update({"font.size": FONT_SIZE, "text.color": TEXT_COLOR})
+    fonts = available_fonts(FONT_FAMILY)
+    if FONT_FAMILY[0] not in fonts:
+        print(f"Warning: {FONT_FAMILY[0]} is not installed, using a fallback font.")
+    plt.rcParams.update(
+        {
+            "font.family": fonts,
+            "font.size": FONT_SIZE,
+            "text.color": TEXT_COLOR,
+        }
+    )
     try:
         csv_path = args.csv or latest_strategy_csv(RESULTS_DIR)
         rows = load_rows(csv_path)
