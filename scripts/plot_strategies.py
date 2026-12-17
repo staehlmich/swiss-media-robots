@@ -8,6 +8,8 @@ Charts (saved to ``analysis/figures/<date>/``):
 
 1. ``strategien``: how many websites follow each policy strategy.
 2. ``bots``: how often each AI bot is blocked, partly blocked or allowed.
+3. ``coverage``: how many of the AI bots each website names.
+4. ``cross table``: handling of training bots against search bots.
 
 Usage::
 
@@ -75,6 +77,21 @@ PURPOSE_LABELS = {
 TITLES = {
     "strategien": "Wie Schweizer Medien-Websites mit LLM-Crawlern umgehen",
     "bots": "Umgang mit Crawlern nach Anbieter und Zweck",
+    "coverage": "Wie viele der {bots} Bots die Medien-Websites nennen",
+    "cross table": "Trainings- und Suchbots im Vergleich",
+}
+# Coverage bins: label and the number of named bots it includes.
+COVERAGE_BINS = {
+    "0": range(1),
+    "1–3": range(1, 4),
+    "4–6": range(4, 7),
+    "7–9": range(7, 10),
+    "10": range(10, 11),
+}
+GROUP_LABELS = {
+    "blocked": "Alle genannten\ngesperrt",
+    "mixed": "Teilweise /\ngemischt",
+    "none": "Keine Regel",
 }
 STRATEGY_LEGEND = {
     BLOCKED_COLOR: "Mindestens ein Trainings- oder Suchbot ganz gesperrt",
@@ -82,7 +99,12 @@ STRATEGY_LEGEND = {
 }
 SOURCE_NOTE = "Quelle: robots.txt von {n} Schweizer Medien-Websites, Stand {date}"
 
-FIGSIZES = {"strategien": (8, 4.5), "bots": (10, 7.5)}
+FIGSIZES = {
+    "strategien": (8, 4.5),
+    "bots": (10, 7.5),
+    "coverage": (8, 4.5),
+    "cross table": (8, 4.5),
+}
 # The first installed family wins.
 FONT_FAMILY = ["Montserrat", "DejaVu Sans"]
 FONT_SIZE = 10
@@ -203,7 +225,7 @@ def new_figure(name: str, rows: list[dict], date: str) -> tuple[Figure, Axes]:
     figure.text(
         0.01,
         1 - 0.1 / height,
-        TITLES[name],
+        TITLES[name].format(bots=len(AI_AGENTS)),
         va="top",
         fontsize=TITLE_SIZE,
         fontweight="bold",
@@ -349,7 +371,121 @@ def plot_bots(rows: list[dict], date: str) -> Figure:
     return figure
 
 
+def count_coverage(rows: list[dict]) -> dict[str, int]:
+    """Count websites by how many AI bots their robots.txt names.
+
+    Websites without a robots.txt count as naming none.
+
+    :param rows: Rows from :func:`load_rows`.
+    :return: Number of websites per bin of ``COVERAGE_BINS``.
+    """
+    named = [sum(bool(row[agent]) for agent in AI_AGENTS) for row in rows]
+    return {
+        label: sum(number in numbers for number in named)
+        for label, numbers in COVERAGE_BINS.items()
+    }
+
+
+def group_status(row: dict, agents: list[str]) -> str:
+    """Summarise how one website treats a group of bots.
+
+    :param row: One row from :func:`load_rows`.
+    :param agents: Bots in the group.
+    :return: ``none`` if no bot of the group is named, ``blocked`` if every
+        named one is ``blocked_all``, otherwise ``mixed``.
+    """
+    named = [row[agent] for agent in agents if row[agent]]
+    if not named:
+        return "none"
+    return "blocked" if all(a == "blocked_all" for a in named) else "mixed"
+
+
+def count_cross_table(rows: list[dict]) -> dict[str, dict[str, int]]:
+    """Cross the handling of training bots with that of search bots.
+
+    The groups follow the purposes in ``AI_AGENTS``: "search" is
+    ``retrieval`` and ``user_triggered``. Unlike in the strategy labels, a
+    training bot (``Google-Extended``) does not also count as a search bot,
+    so blocking it alone does not look like blocking search.
+
+    :param rows: Rows from :func:`load_rows`.
+    :return: Count per training status and search status.
+    """
+    training = [a for a, i in AI_AGENTS.items() if "training" in i["purposes"]]
+    search = [
+        a
+        for a, i in AI_AGENTS.items()
+        if a not in training and {"retrieval", "user_triggered"} & set(i["purposes"])
+    ]
+    pairs = Counter(
+        (group_status(row, training), group_status(row, search)) for row in rows
+    )
+    return {t: {s: pairs[t, s] for s in GROUP_LABELS} for t in GROUP_LABELS}
+
+
+def plot_coverage(rows: list[dict], date: str) -> Figure:
+    """Chart 3: number of websites per coverage bin.
+
+    :param rows: Rows from :func:`load_rows`.
+    :param date: Collection date for the source note.
+    :return: The figure.
+    """
+    counts = count_coverage(rows)
+    figure, ax = new_figure("coverage", rows, date)
+    bars = ax.bar(
+        list(counts),
+        list(counts.values()),
+        width=0.7,
+        color=[NOT_BLOCKED_COLOR] + [BLOCKED_COLOR] * (len(counts) - 1),
+    )
+    ax.bar_label(
+        bars,
+        labels=[
+            f"{v} ({v / len(rows):.0%})".replace("%", " %") for v in counts.values()
+        ],
+        padding=3,
+        color=TEXT_COLOR,
+    )
+    ax.set_xlabel("Anzahl genannter Bots")
+    ax.yaxis.set_visible(False)  # every bar is labelled
+    ax.grid(visible=False)
+    figure.tight_layout(rect=(0, 0.05, 1, 0.9))
+    return figure
+
+
+def plot_cross_table(rows: list[dict], date: str) -> Figure:
+    """Chart 4: training bots against search bots, as a shaded table.
+
+    :param rows: Rows from :func:`load_rows`.
+    :param date: Collection date for the source note.
+    :return: The figure.
+    """
+    table = count_cross_table(rows)
+    values = [list(row.values()) for row in table.values()]
+    figure, ax = new_figure("cross table", rows, date)
+    highest = max(map(max, values)) or 1
+    # The darkest cell stays light enough for dark text.
+    ax.imshow(values, cmap="Blues", vmin=0, vmax=highest * 2, aspect="auto")
+    for y, row in enumerate(values):
+        for x, value in enumerate(row):
+            ax.text(x, y, str(value), ha="center", va="center", fontsize=TITLE_SIZE)
+
+    labels = list(GROUP_LABELS.values())
+    ax.set_xticks(range(len(labels)), labels=labels)
+    ax.set_yticks(range(len(labels)), labels=labels)
+    ax.xaxis.tick_top()
+    ax.xaxis.set_label_position("top")
+    ax.set_xlabel("Suchbots", fontweight="bold", labelpad=10)
+    ax.set_ylabel("Trainingsbots", fontweight="bold", color=TEXT_COLOR)
+    ax.grid(visible=False)
+    ax.spines["bottom"].set_visible(False)
+    figure.tight_layout(rect=(0, 0.05, 1, 0.9))
+    return figure
+
+
 CHARTS = {
+    "coverage": plot_coverage,
+    "cross table": plot_cross_table,
     "strategien": plot_strategies,
     "bots": plot_bots,
 }
