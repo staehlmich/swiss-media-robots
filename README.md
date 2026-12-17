@@ -54,6 +54,16 @@ separate from its interpretation:
    and `strategy_<date>.meta.json` (classification date, source file,
    snapshot, script).
 
+3. **Charts** (offline, needs `uv sync --group analysis` for matplotlib):
+
+   ```
+   python scripts/plot_strategies.py
+   ```
+
+   Draws the article charts from the newest `strategy_<date>.csv` into
+   `analysis/figures/<date>/` (PNG and SVG). Titles, labels, colours and
+   sizes are set in the SETTINGS block at the top of the script.
+
 ## Reproducibility
 
 Each analysis should document its execution date,

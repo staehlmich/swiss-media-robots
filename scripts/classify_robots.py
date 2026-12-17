@@ -78,9 +78,13 @@ def classify_access(rules: list[dict]) -> str:
 
     This is a summary, not a full RFC 9309 matcher:
 
-    - ``blocked_all``: ``Disallow: /`` and no non-empty ``Allow``.
+    - ``blocked_all``: ``Disallow: /``. ``Allow`` exceptions for a few
+      pages (e.g. ``Allow: /$`` for the homepage) do not change this.
     - ``partially_blocked``: any other non-empty ``Disallow``.
     - ``allowed``: no non-empty ``Disallow`` (an empty one allows all).
+
+    ``Allow: /`` cancels ``Disallow: /``, because on equal paths the
+    ``Allow`` rule wins.
 
     :param rules: Rules as ``{"directive", "path"}`` mappings.
     :return: Access category.
@@ -89,8 +93,10 @@ def classify_access(rules: list[dict]) -> str:
     disallow_paths = [
         r["path"] for r in rules if r["directive"] == "disallow" and r["path"]
     ]
+    if "/" in allow_paths:
+        disallow_paths = [path for path in disallow_paths if path != "/"]
 
-    if "/" in disallow_paths and not allow_paths:
+    if "/" in disallow_paths:
         return "blocked_all"
     if disallow_paths:
         return "partially_blocked"
