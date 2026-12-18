@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-17T17:23:10.864227</dc:date>
+    <dc:date>2026-12-18T14:17:53.079609</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -585,7 +585,7 @@ L 112.50383 269.177656
 L 112.50383 55.334501 
 L 37.44 55.334501 
 z
-" clip-path="url(#p6dfd236630)" style="fill: #c8c8c8"/>
+" clip-path="url(#p75ada0ccff)" style="fill: #c8c8c8"/>
    </g>
    <g id="patch_4">
     <path d="M 144.674043 269.177656 
@@ -593,7 +593,7 @@ L 219.737872 269.177656
 L 219.737872 234.36598 
 L 144.674043 234.36598 
 z
-" clip-path="url(#p6dfd236630)" style="fill: #1757ac"/>
+" clip-path="url(#p75ada0ccff)" style="fill: #1757ac"/>
    </g>
    <g id="patch_5">
     <path d="M 251.908085 269.177656 
@@ -601,7 +601,7 @@ L 326.971915 269.177656
 L 326.971915 194.581207 
 L 251.908085 194.581207 
 z
-" clip-path="url(#p6dfd236630)" style="fill: #1757ac"/>
+" clip-path="url(#p75ada0ccff)" style="fill: #1757ac"/>
    </g>
    <g id="patch_6">
     <path d="M 359.142128 269.177656 
@@ -609,7 +609,7 @@ L 434.205957 269.177656
 L 434.205957 169.715724 
 L 359.142128 169.715724 
 z
-" clip-path="url(#p6dfd236630)" style="fill: #1757ac"/>
+" clip-path="url(#p75ada0ccff)" style="fill: #1757ac"/>
    </g>
    <g id="patch_7">
     <path d="M 466.37617 269.177656 
@@ -617,7 +617,7 @@ L 541.44 269.177656
 L 541.44 214.473593 
 L 466.37617 214.473593 
 z
-" clip-path="url(#p6dfd236630)" style="fill: #1757ac"/>
+" clip-path="url(#p75ada0ccff)" style="fill: #1757ac"/>
    </g>
    <g id="patch_8">
     <path d="M 12.24 269.177656 
@@ -1552,7 +1552,7 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p6dfd236630">
+  <clipPath id="p75ada0ccff">
    <rect x="12.24" y="44.642344" width="554.4" height="224.535312"/>
   </clipPath>
  </defs>

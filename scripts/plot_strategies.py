@@ -404,9 +404,9 @@ def count_cross_table(rows: list[dict]) -> dict[str, dict[str, int]]:
     """Cross the handling of training bots with that of search bots.
 
     The groups follow the purposes in ``AI_AGENTS``: "search" is
-    ``retrieval`` and ``user_triggered``. Unlike in the strategy labels, a
-    training bot (``Google-Extended``) does not also count as a search bot,
-    so blocking it alone does not look like blocking search.
+    ``retrieval`` and ``user_triggered``, and a bot with both kinds of
+    purpose (``Google-Extended``: training and grounding) belongs to both
+    groups, as in the strategy labels.
 
     :param rows: Rows from :func:`load_rows`.
     :return: Count per training status and search status.
@@ -415,7 +415,7 @@ def count_cross_table(rows: list[dict]) -> dict[str, dict[str, int]]:
     search = [
         a
         for a, i in AI_AGENTS.items()
-        if a not in training and {"retrieval", "user_triggered"} & set(i["purposes"])
+        if {"retrieval", "user_triggered"} & set(i["purposes"])
     ]
     pairs = Counter(
         (group_status(row, training), group_status(row, search)) for row in rows
