@@ -1,0 +1,23 @@
+[project]
+name = "swiss-media-robots"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+analysis = [
+    "matplotlib>=3.11.2",
+]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.5",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["scripts"]
+testpaths = ["tests"]
+
+[tool.ruff]
+src = ["scripts"]

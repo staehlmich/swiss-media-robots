@@ -64,6 +64,24 @@ separate from its interpretation:
    `analysis/figures/<date>/` (PNG and SVG). Titles, labels, colours and
    sizes are set in the SETTINGS block at the top of the script.
 
+## Published data
+
+The article's numbers come from the collection of 17 December 2026
+(96 websites, 100 media records):
+
+- `data/results/strategy_2026-12-17.csv`: one row per website with canton,
+  language, `policy_strategy` and the access of each of the ten bots
+  (`blocked_all`, `partially_blocked`, `allowed`, empty if the bot is not
+  named). Details of the classification run: `strategy_2026-12-17.meta.json`.
+- `data/results/robots_2026-12-17.json`: the robots.txt rules collected for
+  each website.
+- `data/snapshots/media_2026-12-17.json`: the media list used.
+
+`policy_strategy` takes one of six values: `blocks_training_and_search`,
+`blocks_training`, `blocks_search_only`, `other_ai_rules`, `no_ai_rules`
+(file exists but names none of the ten bots) and `not_analyzable` (no
+robots.txt found).
+
 ## Reproducibility
 
 Each analysis should document its execution date,

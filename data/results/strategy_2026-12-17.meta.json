@@ -1,0 +1,9 @@
+{
+  "classified_on": "2026-12-17",
+  "collection_date": "2026-12-17",
+  "source_results": "data/results/robots_2026-12-17.json",
+  "snapshot": "data/snapshots/media_2026-12-17.json",
+  "media_records": 100,
+  "websites": 96,
+  "script": "scripts/classify_robots.py"
+}
